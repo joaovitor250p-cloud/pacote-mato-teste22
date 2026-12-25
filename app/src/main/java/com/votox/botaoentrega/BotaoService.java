@@ -63,9 +63,8 @@ public class BotaoService extends AccessibilityService {
         aviso.setTextColor(Color.WHITE);
         aviso.setBackgroundColor(Color.rgb(40, 40, 40));
         aviso.setPadding(24, 16, 24, 16);
-        aviso.setMaxWidth((int) (240 * getResources().getDisplayMetrics().density));
         aviso.setVisibility(View.GONE);
-        caixa.addView(aviso);
+        caixa.addView(aviso, new LinearLayout.LayoutParams(dp(240), -2));
         lapis.setOnClickListener(v -> {
             if (menu.getVisibility() == View.VISIBLE) { menu.setVisibility(View.GONE); return; }
             aviso.setVisibility(View.GONE);

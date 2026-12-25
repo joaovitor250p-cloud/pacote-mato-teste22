@@ -16,7 +16,7 @@ public class MainActivity extends Activity {
         l.setPadding(48, 48, 48, 48);
         TextView t = new TextView(this);
         t.setTextSize(16);
-        t.setText("Versão 1.2\n\n1. Toque em Ligar botão e ative o Botão Entrega.\n2. Volte aqui, toque no lápis e escolha uma opção.\n3. Veja se os três campos foram preenchidos.");
+        t.setText("Versão 1.3\n\n1. Toque em Ligar botão e ative o Botão Entrega.\n2. Volte aqui, toque no lápis e escolha uma opção.\n3. Veja se os três campos foram preenchidos.");
         l.addView(t);
         Button ligar = new Button(this);
         ligar.setText("Ligar botão");

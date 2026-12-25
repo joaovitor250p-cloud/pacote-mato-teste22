@@ -2,6 +2,6 @@ plugins { id "com.android.application" }
 android {
     namespace "com.votox.botaoentrega"
     compileSdk 34
-    defaultConfig { applicationId "com.votox.botaoentrega"; minSdk 26; targetSdk 34; versionCode 3; versionName "1.2" }
+    defaultConfig { applicationId "com.votox.botaoentrega"; minSdk 26; targetSdk 34; versionCode 4; versionName "1.3" }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }
