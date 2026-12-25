@@ -19,6 +19,8 @@ public class BotaoService extends AccessibilityService {
 
     private WindowManager wm;
     private LinearLayout caixa, menu;
+    private TextView aviso;
+    private final Runnable esconder = () -> aviso.setVisibility(View.GONE);
     private WindowManager.LayoutParams lp;
 
     @Override protected void onServiceConnected() {
@@ -42,6 +44,13 @@ public class BotaoService extends AccessibilityService {
             menu.addView(b);
         }
         caixa.addView(menu);
+        aviso = new TextView(this);
+        aviso.setTextColor(Color.WHITE);
+        aviso.setBackgroundColor(Color.rgb(40, 40, 40));
+        aviso.setPadding(24, 16, 24, 16);
+        aviso.setMaxWidth((int) (240 * getResources().getDisplayMetrics().density));
+        aviso.setVisibility(View.GONE);
+        caixa.addView(aviso);
         bolinha.setOnClickListener(v ->
                 menu.setVisibility(menu.getVisibility() == View.GONE ? View.VISIBLE : View.GONE));
         arrastar(bolinha);
@@ -82,10 +91,19 @@ public class BotaoService extends AccessibilityService {
     private void preencher(String local) {
         List<AccessibilityNodeInfo> campos = new ArrayList<>();
         List<String> rotulos = new ArrayList<>();
+        // Tocar no botão pode tirar o "ativo" da tela de trás, então não dependemos disso:
+        // usa a janela de app com foco e, se não houver, a que está mais na frente.
+        AccessibilityWindowInfo tela = null;
         for (AccessibilityWindowInfo w : getWindows()) {
-            if (w.getType() != AccessibilityWindowInfo.TYPE_APPLICATION || !w.isActive()) continue;
-            AccessibilityNodeInfo raiz = w.getRoot();
-            if (raiz != null) coletar(raiz, campos, rotulos, new String[]{""});
+            if (w.getType() != AccessibilityWindowInfo.TYPE_APPLICATION) continue;
+            if (tela == null || (w.isFocused() && !tela.isFocused())
+                    || (w.isFocused() == tela.isFocused() && w.getLayer() > tela.getLayer())) tela = w;
+        }
+        AccessibilityNodeInfo raiz = tela == null ? null : tela.getRoot();
+        if (raiz != null) coletar(raiz, campos, rotulos, new String[]{""});
+        if (campos.isEmpty()) {
+            avisar(raiz == null ? "Não consegui ler esta tela" : "Não achei campos nesta tela");
+            return;
         }
         // Primeiro reconhece pelo texto do campo; o que sobrar vai pela ordem da tela.
         AccessibilityNodeInfo[] alvo = new AccessibilityNodeInfo[3];
@@ -123,7 +141,15 @@ public class BotaoService extends AccessibilityService {
                 falta.append(falta.length() > 0 ? ", " : "").append(nomes[i]);
         String msg = falta.length() == 0 ? "Preenchido: " + local : "Não preencheu: " + falta;
         if (temDocumento) msg += ". Campo de documento: digite você.";
-        Toast.makeText(this, msg, Toast.LENGTH_LONG).show();
+        avisar(msg + " (campos na tela: " + campos.size() + ")");
+    }
+
+    /** Aviso dentro do próprio botão: o Android pode esconder o Toast de um serviço. */
+    private void avisar(String msg) {
+        aviso.setText(msg);
+        aviso.setVisibility(View.VISIBLE);
+        aviso.removeCallbacks(esconder);
+        aviso.postDelayed(esconder, 6000);
     }
 
     private void coletar(AccessibilityNodeInfo n, List<AccessibilityNodeInfo> campos,
