@@ -16,7 +16,7 @@ public class MainActivity extends Activity {
         l.setPadding(48, 48, 48, 48);
         TextView t = new TextView(this);
         t.setTextSize(16);
-        t.setText("Versão 1.1\n\n1. Toque em Ligar botão e ative o Botão Entrega.\n2. Volte aqui, toque no botão flutuante e escolha uma opção.\n3. Veja se os três campos foram preenchidos.");
+        t.setText("Versão 1.2\n\n1. Toque em Ligar botão e ative o Botão Entrega.\n2. Volte aqui, toque no lápis e escolha uma opção.\n3. Veja se os três campos foram preenchidos.");
         l.addView(t);
         Button ligar = new Button(this);
         ligar.setText("Ligar botão");
@@ -24,6 +24,8 @@ public class MainActivity extends Activity {
         l.addView(ligar);
         campo(l, "Nome", InputType.TYPE_CLASS_TEXT);
         campo(l, "Número", InputType.TYPE_CLASS_NUMBER);
+        // Só para o teste automático: joga a observação para baixo, fora da vista.
+        if (getIntent().getBooleanExtra("longe", false)) l.addView(new Space(this), 1, 2500);
         campo(l, "Observação", InputType.TYPE_CLASS_TEXT);
         ScrollView s = new ScrollView(this);
         s.addView(l);

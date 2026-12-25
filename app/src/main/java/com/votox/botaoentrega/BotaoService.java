@@ -3,6 +3,7 @@ package com.votox.botaoentrega;
 import android.accessibilityservice.AccessibilityService;
 import android.graphics.Color;
 import android.graphics.PixelFormat;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.text.InputType;
 import android.view.*;
@@ -30,20 +31,34 @@ public class BotaoService extends AccessibilityService {
                 WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT);
         lp.gravity = Gravity.TOP | Gravity.START;
-        lp.x = 20; lp.y = 400;
+        lp.x = 0; lp.y = 400; // lado esquerdo
         caixa = new LinearLayout(this);
         caixa.setOrientation(LinearLayout.VERTICAL);
-        Button bolinha = botao("Entrega");
-        caixa.addView(bolinha);
+        ImageView lapis = new ImageView(this);
+        lapis.setImageResource(android.R.drawable.ic_menu_edit);
+        lapis.setColorFilter(Color.WHITE);
+        lapis.setContentDescription("Abrir opções de entrega");
+        lapis.setPadding(dp(12), dp(12), dp(12), dp(12));
+        lapis.setBackground(fundo(Color.rgb(200, 60, 20), 26));
+        caixa.addView(lapis, new LinearLayout.LayoutParams(dp(52), dp(52)));
+        // O "papel" que desce embaixo do lápis, já com todas as opções.
         menu = new LinearLayout(this);
         menu.setOrientation(LinearLayout.VERTICAL);
+        menu.setBackground(fundo(Color.rgb(255, 253, 245), 10));
         menu.setVisibility(View.GONE);
         for (String o : OPCOES) {
-            Button b = botao(o);
-            b.setOnClickListener(v -> { menu.setVisibility(View.GONE); preencher(o); });
-            menu.addView(b);
+            TextView t = new TextView(this);
+            t.setText(o);
+            t.setTextSize(18);
+            t.setTextColor(Color.rgb(40, 40, 40));
+            t.setGravity(Gravity.CENTER_VERTICAL);
+            t.setPadding(dp(20), 0, dp(20), 0);
+            t.setOnClickListener(v -> { menu.setVisibility(View.GONE); preencher(o); });
+            menu.addView(t, new LinearLayout.LayoutParams(dp(150), dp(52)));
         }
-        caixa.addView(menu);
+        LinearLayout.LayoutParams folha = new LinearLayout.LayoutParams(-2, -2);
+        folha.topMargin = dp(6);
+        caixa.addView(menu, folha);
         aviso = new TextView(this);
         aviso.setTextColor(Color.WHITE);
         aviso.setBackgroundColor(Color.rgb(40, 40, 40));
@@ -51,18 +66,26 @@ public class BotaoService extends AccessibilityService {
         aviso.setMaxWidth((int) (240 * getResources().getDisplayMetrics().density));
         aviso.setVisibility(View.GONE);
         caixa.addView(aviso);
-        bolinha.setOnClickListener(v ->
-                menu.setVisibility(menu.getVisibility() == View.GONE ? View.VISIBLE : View.GONE));
-        arrastar(bolinha);
+        lapis.setOnClickListener(v -> {
+            if (menu.getVisibility() == View.VISIBLE) { menu.setVisibility(View.GONE); return; }
+            aviso.setVisibility(View.GONE);
+            menu.setVisibility(View.VISIBLE);
+            menu.setPivotY(0);
+            menu.setScaleY(0f);
+            menu.animate().scaleY(1f).setDuration(160).start();
+        });
+        arrastar(lapis);
         wm.addView(caixa, lp);
     }
 
-    private Button botao(String texto) {
-        Button b = new Button(this);
-        b.setText(texto);
-        b.setTextColor(Color.WHITE);
-        b.setBackgroundColor(Color.rgb(200, 60, 20));
-        return b;
+    private int dp(int v) { return Math.round(v * getResources().getDisplayMetrics().density); }
+
+    private GradientDrawable fundo(int cor, int raio) {
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(cor);
+        g.setCornerRadius(dp(raio));
+        g.setStroke(dp(1), Color.rgb(160, 160, 160));
+        return g;
     }
 
     private void arrastar(View v) {
@@ -114,8 +137,14 @@ public class BotaoService extends AccessibilityService {
         int[] posicao = {2, 1, 0};
         List<AccessibilityNodeInfo> livres = new ArrayList<>();
         boolean temDocumento = false;
-        for (int i = 0; i < campos.size(); i++) {
+        int visiveis = 0;
+        AccessibilityNodeInfo focado = null;
+        // Primeiro os campos à vista, depois os que estão mais para baixo na mesma tela.
+        for (int volta = 0; volta < 2; volta++) for (int i = 0; i < campos.size(); i++) {
             AccessibilityNodeInfo c = campos.get(i);
+            boolean aVista = c.isVisibleToUser();
+            if (aVista != (volta == 0)) continue;
+            if (aVista) visiveis++;
             if (contem(rotulos.get(i), DOCUMENTO)) { temDocumento = true; continue; }
             boolean achou = false;
             for (int k = 0; k < 3 && !achou; k++) {
@@ -123,25 +152,28 @@ public class BotaoService extends AccessibilityService {
                     alvo[posicao[k]] = c; achou = true;
                 }
             }
+            if (!aVista) continue;
             if (!achou && alvo[1] == null
                     && (c.getInputType() & InputType.TYPE_MASK_CLASS) == InputType.TYPE_CLASS_NUMBER) {
                 alvo[1] = c; achou = true;
             }
-            if (!achou) livres.add(c);
+            if (!achou) { livres.add(c); if (c.isFocused()) focado = c; }
         }
-        if (campos.size() == 3 && !temDocumento)
+        if (visiveis == 3 && !temDocumento)
             for (int i = 0; i < 3 && !livres.isEmpty(); i++) if (alvo[i] == null) alvo[i] = livres.remove(0);
+        // Nada reconhecido: usa o campo em que a pessoa tocou.
+        if (alvo[0] == null && alvo[1] == null && alvo[2] == null) alvo[0] = focado;
 
         String numero = String.valueOf(1000000 + new Random().nextInt(9000000));
         String[] valores = {local, numero, local};
         String[] nomes = {"nome", "número", "observação"};
-        StringBuilder falta = new StringBuilder();
+        StringBuilder feito = new StringBuilder();
         for (int i = 0; i < 3; i++)
-            if (alvo[i] == null || !escrever(alvo[i], valores[i]))
-                falta.append(falta.length() > 0 ? ", " : "").append(nomes[i]);
-        String msg = falta.length() == 0 ? "Preenchido: " + local : "Não preencheu: " + falta;
+            if (alvo[i] != null && escrever(alvo[i], valores[i]))
+                feito.append(feito.length() > 0 ? ", " : "").append(nomes[i]);
+        String msg = feito.length() == 0 ? "Não reconheci os campos (" + visiveis + " na tela)" : "Preenchi: " + feito;
         if (temDocumento) msg += ". Campo de documento: digite você.";
-        avisar(msg + " (campos na tela: " + campos.size() + ")");
+        avisar(msg);
     }
 
     /** Aviso dentro do próprio botão: o Android pode esconder o Toast de um serviço. */
@@ -154,7 +186,7 @@ public class BotaoService extends AccessibilityService {
 
     private void coletar(AccessibilityNodeInfo n, List<AccessibilityNodeInfo> campos,
                          List<String> rotulos, String[] ultimo) {
-        if (n.isEditable() && n.isVisibleToUser()) {
+        if (n.isEditable()) {
             String id = txt(n.getViewIdResourceName());
             id = id.substring(id.indexOf('/') + 1).replace('_', ' ');
             campos.add(n);
