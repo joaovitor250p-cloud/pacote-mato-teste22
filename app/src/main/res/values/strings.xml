@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">Botão Entrega</string>
+    <string name="desc">Mostra um botão flutuante que preenche nome, número e observação quando você toca numa opção. Não envia nada sozinho.</string>
+</resources>
