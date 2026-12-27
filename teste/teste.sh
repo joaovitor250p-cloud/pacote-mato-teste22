@@ -13,7 +13,7 @@ adb shell input tap 68 470; sleep 2
 adb exec-out screencap -p > s.png; echo "FOTO1 $(base64 -w0 s.png)"
 adb shell input tap 100 624; sleep 2
 adb exec-out screencap -p > s.png; echo "FOTO2 $(base64 -w0 s.png)"
-adb shell input keyevent 111; sleep 1
+adb shell input keyevent 4; sleep 1
 dump; grep -oE '<node [^>]*class="android.widget.EditText"[^>]*>' t.xml | grep -oE ' text="[^"]*"' | tee c.txt
 sleep 10
 adb shell input tap 68 470; sleep 2; adb shell input tap 100 1172; sleep 2

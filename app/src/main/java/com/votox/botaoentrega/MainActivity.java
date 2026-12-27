@@ -9,6 +9,7 @@ import android.widget.*;
 
 /** Liga, mostra e esconde o lápis, e tem uma tela de teste parecida com a da entrega. */
 public class MainActivity extends Activity {
+    static MainActivity aberta;
     private Button lapis;
 
     @Override protected void onCreate(Bundle b) {
@@ -38,11 +39,14 @@ public class MainActivity extends Activity {
         ScrollView s = new ScrollView(this);
         s.addView(l);
         setContentView(s);
+        aberta = this;
     }
+
+    @Override protected void onDestroy() { if (aberta == this) aberta = null; super.onDestroy(); }
 
     @Override public void onWindowFocusChanged(boolean f) { super.onWindowFocusChanged(f); atualizar(); }
 
-    private void atualizar() {
+    void atualizar() {
         lapis.setText(BotaoService.atual == null ? "Ligar o lápis" : BotaoService.visivel(this) ? "Esconder lápis" : "Mostrar lápis");
     }
 

@@ -37,12 +37,14 @@ public class BotaoService extends AccessibilityService {
         if (atual == null) return;
         atual.remover();
         if (sim) atual.montar();
+        if (MainActivity.aberta != null) MainActivity.aberta.atualizar();
     }
 
     @Override protected void onServiceConnected() {
         atual = this;
         remover();
         if (visivel(this)) montar();
+        if (MainActivity.aberta != null) MainActivity.aberta.atualizar();
     }
 
     private void montar() {
