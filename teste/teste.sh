@@ -1,23 +1,27 @@
 #!/bin/bash
-# Instala o app num Android virtual e confere: lápis > Portaria preenche os três campos.
+# Confere num Android virtual: preenche nome e observação, deixa o documento vazio, esconde e mostra o lápis.
 A=com.votox.botaoentrega
-adb shell wm size 1080x1920; adb shell wm density 420
+adb shell wm size 1080x2400; adb shell wm density 420
 adb install -r apk/app-debug.apk
 adb shell am start -W -n $A/.MainActivity; sleep 5
 adb shell settings put secure enabled_accessibility_services $A/$A.BotaoService
 adb shell settings put secure accessibility_enabled 1; sleep 10
-ler() { adb shell uiautomator dump /sdcard/t.xml >/dev/null; adb pull /sdcard/t.xml t.xml >/dev/null
-  grep -oE '<node [^>]*class="android.widget.EditText"[^>]*>' t.xml | grep -oE ' text="[^"]*"'; }
-adb shell input tap 68 500; sleep 2
+lapis() { adb shell dumpsys window windows | grep -c "Window{.*LapisEntrega}:"; }
+dump() { adb shell uiautomator dump /sdcard/t.xml >/dev/null; adb pull /sdcard/t.xml t.xml >/dev/null; }
+echo "LAPIS inicio $(lapis)"; L1=$(lapis)
+adb shell input tap 68 470; sleep 2
 adb exec-out screencap -p > s.png; echo "FOTO1 $(base64 -w0 s.png)"
-adb shell input tap 100 655; sleep 1
+adb shell input tap 100 624; sleep 2
 adb exec-out screencap -p > s.png; echo "FOTO2 $(base64 -w0 s.png)"
-sleep 2; echo "CASO1"; ler | tee c1.txt
+adb shell input keyevent 111; sleep 1
+dump; grep -oE '<node [^>]*class="android.widget.EditText"[^>]*>' t.xml | grep -oE ' text="[^"]*"' | tee c.txt
 sleep 10
-adb shell am start -W --activity-clear-task -n $A/.MainActivity --ez longe true; sleep 5
-adb shell input tap 68 500; sleep 2; adb shell input tap 100 655; sleep 2
-for i in 1 2 3 4; do adb shell input swipe 900 1500 900 400 200; done; sleep 2
-echo "CASO2 (observação fora da vista)"; ler | tee c2.txt
+adb shell input tap 68 470; sleep 2; adb shell input tap 100 1172; sleep 2
+L2=$(lapis); echo "LAPIS escondido $L2"
+dump; sleep 10
+B=$(grep -oE '<node [^>]*text="mostrar lápis"[^>]*>' -i t.xml | grep -oE '\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]' | tr '][,' '   ')
+set -- $B; adb shell input tap $((($1+$3)/2)) $((($2+$4)/2)); sleep 3
+L3=$(lapis); echo "LAPIS de volta $L3"
 adb logcat -d | grep -A8 "FATAL EXCEPTION"
-[ "$(grep -c 'text="Portaria"' c1.txt)" = 2 ] && grep -qE 'text="[0-9]{7}"' c1.txt && grep -q 'text="Portaria"' c2.txt \
+[ "$(grep -c 'text="Portaria"' c.txt)" = 2 ] && ! grep -qE 'text="[0-9]+"' c.txt && [ "$L1" -ge 1 ] && [ "$L2" = 0 ] && [ "$L3" -ge 1 ] \
   && echo "TESTE OK" || { echo "TESTE FALHOU"; exit 1; }

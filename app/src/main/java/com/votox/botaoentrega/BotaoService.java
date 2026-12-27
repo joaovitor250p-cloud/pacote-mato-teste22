@@ -5,7 +5,6 @@ import android.graphics.Color;
 import android.graphics.PixelFormat;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
-import android.text.InputType;
 import android.view.*;
 import android.view.accessibility.*;
 import android.widget.*;
@@ -15,8 +14,10 @@ import java.util.*;
 public class BotaoService extends AccessibilityService {
     /** Para mudar as opções, edite esta lista. */
     static final String[] OPCOES = {"Portaria", "Escada", "Porta", "Garagem"};
-    /** Campo de documento de pessoa nunca recebe número aleatório. */
+    /** O número do documento é sempre digitado pela pessoa. */
     static final String[] DOCUMENTO = {"rg", "cpf", "documento", "identidade"};
+    static final String[] OBSERVACAO = {"observ", "coment", "remark"};
+    static final String[] NOME = {"nome", "name", "receb", "entregue"};
 
     private WindowManager wm;
     private LinearLayout caixa, menu;
@@ -24,12 +25,32 @@ public class BotaoService extends AccessibilityService {
     private final Runnable esconder = () -> aviso.setVisibility(View.GONE);
     private WindowManager.LayoutParams lp;
 
+    static BotaoService atual;
+
+    static boolean visivel(android.content.Context c) {
+        return c.getSharedPreferences("lapis", MODE_PRIVATE).getBoolean("visivel", true);
+    }
+
+    /** Mostra ou esconde o lápis sem desligar o serviço. */
+    static void mostrar(android.content.Context c, boolean sim) {
+        c.getSharedPreferences("lapis", MODE_PRIVATE).edit().putBoolean("visivel", sim).apply();
+        if (atual == null) return;
+        atual.remover();
+        if (sim) atual.montar();
+    }
+
     @Override protected void onServiceConnected() {
+        atual = this;
         remover();
+        if (visivel(this)) montar();
+    }
+
+    private void montar() {
         wm = (WindowManager) getSystemService(WINDOW_SERVICE);
         lp = new WindowManager.LayoutParams(-2, -2,
                 WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT);
+        lp.setTitle("LapisEntrega");
         lp.gravity = Gravity.TOP | Gravity.START;
         lp.x = 0; lp.y = 400; // lado esquerdo
         caixa = new LinearLayout(this);
@@ -56,6 +77,17 @@ public class BotaoService extends AccessibilityService {
             t.setOnClickListener(v -> { menu.setVisibility(View.GONE); preencher(o); });
             menu.addView(t, new LinearLayout.LayoutParams(dp(150), dp(52)));
         }
+        TextView sair = new TextView(this);
+        sair.setText("Esconder lápis");
+        sair.setTextSize(15);
+        sair.setTextColor(Color.rgb(180, 40, 20));
+        sair.setGravity(Gravity.CENTER_VERTICAL);
+        sair.setPadding(dp(20), 0, dp(20), 0);
+        sair.setOnClickListener(v -> {
+            Toast.makeText(this, "Para voltar, abra o Botão Entrega ou use o atalho no painel rápido", Toast.LENGTH_LONG).show();
+            mostrar(this, false);
+        });
+        menu.addView(sair, new LinearLayout.LayoutParams(dp(150), dp(52)));
         LinearLayout.LayoutParams folha = new LinearLayout.LayoutParams(-2, -2);
         folha.topMargin = dp(6);
         caixa.addView(menu, folha);
@@ -127,51 +159,33 @@ public class BotaoService extends AccessibilityService {
             avisar(raiz == null ? "Não consegui ler esta tela" : "Não achei campos nesta tela");
             return;
         }
-        // Primeiro reconhece pelo texto do campo; o que sobrar vai pela ordem da tela.
-        AccessibilityNodeInfo[] alvo = new AccessibilityNodeInfo[3];
-        String[][] chaves = {
-                {"observ", "coment", "remark", "note"},
-                {"numero", "number"},
-                {"nome", "name", "receb", "entregue", "quem"}};
-        int[] posicao = {2, 1, 0};
-        List<AccessibilityNodeInfo> livres = new ArrayList<>();
-        boolean temDocumento = false;
-        int visiveis = 0;
-        AccessibilityNodeInfo focado = null;
-        // Primeiro os campos à vista, depois os que estão mais para baixo na mesma tela.
+        // 0 nome, 1 observação. A observação vem primeiro porque, na SPX, a dica dela cita "documento".
+        AccessibilityNodeInfo[] alvo = new AccessibilityNodeInfo[2];
+        AccessibilityNodeInfo documento = null, focado = null;
         for (int volta = 0; volta < 2; volta++) for (int i = 0; i < campos.size(); i++) {
             AccessibilityNodeInfo c = campos.get(i);
-            boolean aVista = c.isVisibleToUser();
-            if (aVista != (volta == 0)) continue;
-            if (aVista) visiveis++;
-            if (contem(rotulos.get(i), DOCUMENTO)) { temDocumento = true; continue; }
-            boolean achou = false;
-            for (int k = 0; k < 3 && !achou; k++) {
-                if (alvo[posicao[k]] == null && contem(rotulos.get(i), chaves[k])) {
-                    alvo[posicao[k]] = c; achou = true;
-                }
-            }
-            if (!aVista) continue;
-            if (!achou && alvo[1] == null
-                    && (c.getInputType() & InputType.TYPE_MASK_CLASS) == InputType.TYPE_CLASS_NUMBER) {
-                alvo[1] = c; achou = true;
-            }
-            if (!achou) { livres.add(c); if (c.isFocused()) focado = c; }
+            if (c.isVisibleToUser() != (volta == 0)) continue;
+            String rot = rotulos.get(i);
+            if (contem(rot, OBSERVACAO)) { if (alvo[1] == null) alvo[1] = c; }
+            else if (contem(rot, DOCUMENTO)) { if (documento == null) documento = c; }
+            else if (contem(rot, NOME)) { if (alvo[0] == null) alvo[0] = c; }
+            else if (c.isFocused()) focado = c;
         }
-        if (visiveis == 3 && !temDocumento)
-            for (int i = 0; i < 3 && !livres.isEmpty(); i++) if (alvo[i] == null) alvo[i] = livres.remove(0);
-        // Nada reconhecido: usa o campo em que a pessoa tocou.
-        if (alvo[0] == null && alvo[1] == null && alvo[2] == null) alvo[0] = focado;
+        if (alvo[0] == null && alvo[1] == null) alvo[0] = focado;
 
-        String numero = String.valueOf(1000000 + new Random().nextInt(9000000));
-        String[] valores = {local, numero, local};
-        String[] nomes = {"nome", "número", "observação"};
+        String[] nomes = {"nome", "observação"};
         StringBuilder feito = new StringBuilder();
-        for (int i = 0; i < 3; i++)
-            if (alvo[i] != null && escrever(alvo[i], valores[i]))
-                feito.append(feito.length() > 0 ? ", " : "").append(nomes[i]);
-        String msg = feito.length() == 0 ? "Não reconheci os campos (" + visiveis + " na tela)" : "Preenchi: " + feito;
-        if (temDocumento) msg += ". Campo de documento: digite você.";
+        for (int i = 0; i < 2; i++)
+            if (alvo[i] != null && escrever(alvo[i], local))
+                feito.append(feito.length() > 0 ? " e " : "").append(nomes[i]);
+        String msg = feito.length() == 0 ? "Não reconheci os campos (" + campos.size() + " na tela)" : "Preenchi: " + feito;
+        // Deixa o cursor pronto no documento, se ainda estiver vazio.
+        boolean vazio = documento != null && (documento.isShowingHintText() || txt(documento.getText()).isEmpty());
+        if (vazio) {
+            documento.performAction(AccessibilityNodeInfo.ACTION_FOCUS);
+            documento.performAction(AccessibilityNodeInfo.ACTION_CLICK);
+        }
+        if (vazio) msg += ". Agora digite o documento.";
         avisar(msg);
     }
 
@@ -193,7 +207,8 @@ public class BotaoService extends AccessibilityService {
             ultimo[0] = "";
             return;
         }
-        if (n.getText() != null && n.getText().length() > 1) ultimo[0] = n.getText().toString();
+        // Junta todos os textos desde o campo anterior: entre o título e o campo pode haver "*" ou "0/100".
+        if (n.getText() != null && n.getText().length() > 1) ultimo[0] += " " + n.getText();
         for (int i = 0; i < n.getChildCount(); i++) {
             AccessibilityNodeInfo f = n.getChild(i);
             if (f != null) coletar(f, campos, rotulos, ultimo);
@@ -216,7 +231,7 @@ public class BotaoService extends AccessibilityService {
     }
 
     private void remover() { if (caixa != null) { wm.removeView(caixa); caixa = null; } }
-    @Override public void onDestroy() { remover(); super.onDestroy(); }
+    @Override public void onDestroy() { remover(); if (atual == this) atual = null; super.onDestroy(); }
     @Override public void onAccessibilityEvent(AccessibilityEvent e) {}
     @Override public void onInterrupt() {}
 }

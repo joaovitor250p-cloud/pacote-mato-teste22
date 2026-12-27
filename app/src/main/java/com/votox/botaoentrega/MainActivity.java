@@ -7,30 +7,52 @@ import android.provider.Settings;
 import android.text.InputType;
 import android.widget.*;
 
-/** Tela de teste com os três campos e atalho para ligar o botão. */
+/** Liga, mostra e esconde o lápis, e tem uma tela de teste parecida com a da entrega. */
 public class MainActivity extends Activity {
+    private Button lapis;
+
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         LinearLayout l = new LinearLayout(this);
         l.setOrientation(LinearLayout.VERTICAL);
         l.setPadding(48, 48, 48, 48);
-        TextView t = new TextView(this);
-        t.setTextSize(16);
-        t.setText("Versão 1.3\n\n1. Toque em Ligar botão e ative o Botão Entrega.\n2. Volte aqui, toque no lápis e escolha uma opção.\n3. Veja se os três campos foram preenchidos.");
-        l.addView(t);
-        Button ligar = new Button(this);
-        ligar.setText("Ligar botão");
-        ligar.setOnClickListener(v -> startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
-        l.addView(ligar);
+        texto(l, "Versão 1.4", 14);
+        lapis = new Button(this);
+        lapis.setOnClickListener(v -> {
+            if (BotaoService.atual == null) {
+                BotaoService.mostrar(this, true);
+                startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
+            } else BotaoService.mostrar(this, !BotaoService.visivel(this));
+            atualizar();
+        });
+        l.addView(lapis);
+        texto(l, "Tela de teste", 20);
+        texto(l, "Nome do recebedor", 16);
+        texto(l, "*", 16);
         campo(l, "Nome", InputType.TYPE_CLASS_TEXT);
-        campo(l, "Número", InputType.TYPE_CLASS_NUMBER);
-        // Só para o teste automático: joga a observação para baixo, fora da vista.
-        if (getIntent().getBooleanExtra("longe", false)) l.addView(new Space(this), 1, 2500);
-        campo(l, "Observação", InputType.TYPE_CLASS_TEXT);
+        for (String t : new String[]{"Tipo de Documento", "RG", "CPF", "Número do Documento"}) texto(l, t, 16);
+        campo(l, "Por favor informe o RG", InputType.TYPE_CLASS_TEXT);
+        for (String t : new String[]{"RG incorreto", "Foto (2 Fotos são necessárias)", "Observação", "0/100"}) texto(l, t, 16);
+        campo(l, "Insira o número de documento do recebedor. Insira observações se possuir.",
+                InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
         ScrollView s = new ScrollView(this);
         s.addView(l);
         setContentView(s);
     }
+
+    @Override public void onWindowFocusChanged(boolean f) { super.onWindowFocusChanged(f); atualizar(); }
+
+    private void atualizar() {
+        lapis.setText(BotaoService.atual == null ? "Ligar o lápis" : BotaoService.visivel(this) ? "Esconder lápis" : "Mostrar lápis");
+    }
+
+    private void texto(LinearLayout l, String t, int tam) {
+        TextView v = new TextView(this);
+        v.setText(t);
+        v.setTextSize(tam);
+        l.addView(v);
+    }
+
     private void campo(LinearLayout l, String dica, int tipo) {
         EditText e = new EditText(this);
         e.setHint(dica);
