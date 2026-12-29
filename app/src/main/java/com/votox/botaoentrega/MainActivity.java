@@ -17,7 +17,7 @@ public class MainActivity extends Activity {
         LinearLayout l = new LinearLayout(this);
         l.setOrientation(LinearLayout.VERTICAL);
         l.setPadding(48, 48, 48, 48);
-        texto(l, "Versão 1.4", 14);
+        texto(l, "Versão 1.5", 14);
         lapis = new Button(this);
         lapis.setOnClickListener(v -> {
             if (BotaoService.atual == null) {
@@ -28,12 +28,23 @@ public class MainActivity extends Activity {
         });
         l.addView(lapis);
         texto(l, "Tela de teste", 20);
+        String rec = getIntent().getStringExtra("rec"), doc = getIntent().getStringExtra("doc");
+        texto(l, "Tipo de Recebedor", 16);
+        Button bRec = new Button(this);
+        bRec.setText(rec == null ? "Outros" : rec);
+        bRec.setOnClickListener(v -> bRec.setText("Outros".contentEquals(bRec.getText()) ? "Comprador" : "Outros"));
+        l.addView(bRec);
         texto(l, "Nome do recebedor", 16);
         texto(l, "*", 16);
         campo(l, "Nome", InputType.TYPE_CLASS_TEXT);
-        for (String t : new String[]{"Tipo de Documento", "RG", "CPF", "Número do Documento"}) texto(l, t, 16);
-        campo(l, "Por favor informe o RG", InputType.TYPE_CLASS_TEXT);
-        for (String t : new String[]{"RG incorreto", "Foto (2 Fotos são necessárias)", "Observação", "0/100"}) texto(l, t, 16);
+        for (String t : new String[]{"Tipo de Documento", "RG", "CPF", "NMA"}) texto(l, t, 16);
+        Button bDoc = new Button(this);
+        l.addView(bDoc);
+        texto(l, "Número do Documento", 16);
+        EditText num = campo(l, "Por favor informe o " + (doc == null ? "NMA" : doc), InputType.TYPE_CLASS_TEXT);
+        bDoc.setText("Trocar RG / NMA");
+        bDoc.setOnClickListener(v -> num.setHint(num.getHint().toString().endsWith("NMA") ? "Por favor informe o RG" : "Por favor informe o NMA"));
+        for (String t : new String[]{"Foto (2 Fotos são necessárias)", "Observação", "0/100"}) texto(l, t, 16);
         campo(l, "Insira o número de documento do recebedor. Insira observações se possuir.",
                 InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
         ScrollView s = new ScrollView(this);
@@ -57,10 +68,11 @@ public class MainActivity extends Activity {
         l.addView(v);
     }
 
-    private void campo(LinearLayout l, String dica, int tipo) {
+    private EditText campo(LinearLayout l, String dica, int tipo) {
         EditText e = new EditText(this);
         e.setHint(dica);
         e.setInputType(tipo);
         l.addView(e);
+        return e;
     }
 }

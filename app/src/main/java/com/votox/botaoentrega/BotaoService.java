@@ -14,8 +14,10 @@ import java.util.*;
 public class BotaoService extends AccessibilityService {
     /** Para mudar as opções, edite esta lista. */
     static final String[] OPCOES = {"Portaria", "Escada", "Porta", "Garagem"};
-    /** O número do documento é sempre digitado pela pessoa. */
-    static final String[] DOCUMENTO = {"rg", "cpf", "documento", "identidade"};
+    /** Lugares sem recebedor: o hub liberou qualquer número no NMA, com recebedor "Outros". */
+    static final List<String> SEM_RECEBEDOR = Arrays.asList("Escada", "Porta", "Garagem");
+    /** RG e CPF são sempre digitados pela pessoa. */
+    static final String[] DOCUMENTO = {"rg", "cpf", "nma", "documento", "identidade"};
     static final String[] OBSERVACAO = {"observ", "coment", "remark"};
     static final String[] NOME = {"nome", "name", "receb", "entregue"};
 
@@ -175,20 +177,40 @@ public class BotaoService extends AccessibilityService {
         }
         if (alvo[0] == null && alvo[1] == null) alvo[0] = focado;
 
+        // Só no NMA (pela dica do próprio campo), só com "Outros" e só em lugar sem recebedor.
+        boolean vazio = documento != null && (documento.isShowingHintText() || txt(documento.getText()).isEmpty());
+        String dica = documento == null ? "" : txt(documento.getHintText());
+        boolean nma = contem(dica, new String[]{"nma"}) && !contem(dica, new String[]{"rg", "cpf"});
+        boolean outros = false;
+        for (String t : rotulos) if (contem(t, new String[]{"tipo de recebedor"}) && contem(t, new String[]{"outro"})) outros = true;
+        boolean lugar = SEM_RECEBEDOR.contains(local);
+        boolean numerou = vazio && nma && outros && lugar && escrever(documento, numeroNovo());
+        String[] valores = {local, numerou ? local + ", sem recebedor no local. NMA sem documento." : local};
+
         String[] nomes = {"nome", "observação"};
         StringBuilder feito = new StringBuilder();
         for (int i = 0; i < 2; i++)
-            if (alvo[i] != null && escrever(alvo[i], local))
+            if (alvo[i] != null && escrever(alvo[i], valores[i]))
                 feito.append(feito.length() > 0 ? " e " : "").append(nomes[i]);
         String msg = feito.length() == 0 ? "Não reconheci os campos (" + campos.size() + " na tela)" : "Preenchi: " + feito;
+        if (numerou) msg += " e NMA";
         // Deixa o cursor pronto no documento, se ainda estiver vazio.
-        boolean vazio = documento != null && (documento.isShowingHintText() || txt(documento.getText()).isEmpty());
-        if (vazio) {
+        if (vazio && !numerou) {
             documento.performAction(AccessibilityNodeInfo.ACTION_FOCUS);
             documento.performAction(AccessibilityNodeInfo.ACTION_CLICK);
         }
-        if (vazio) msg += ". Agora digite o documento.";
+        if (vazio && !numerou) msg += nma && lugar && !outros ? ". Para o NMA sair sozinho, marque Outros." : ". Agora digite o documento.";
         avisar(msg);
+    }
+
+    /** Sete dígitos que este celular ainda não usou. */
+    private String numeroNovo() {
+        android.content.SharedPreferences sp = getSharedPreferences("numeros", MODE_PRIVATE);
+        Random sorte = new Random();
+        String n;
+        do n = String.valueOf(1000000 + sorte.nextInt(9000000)); while (sp.contains(n));
+        sp.edit().putBoolean(n, true).apply();
+        return n;
     }
 
     /** Aviso dentro do próprio botão: o Android pode esconder o Toast de um serviço. */

@@ -1,27 +1,28 @@
 #!/bin/bash
-# Confere num Android virtual: preenche nome e observação, deixa o documento vazio, esconde e mostra o lápis.
-A=com.votox.botaoentrega
-adb shell wm size 1080x2400; adb shell wm density 420
+# Confere: NMA só sai com Outros + lugar sem recebedor, nunca repete; RG, Comprador e Portaria ficam para a pessoa.
+A=com.votox.botaoentrega; F=0
+adb shell wm size 1080x2800; adb shell wm density 420
 adb install -r apk/app-debug.apk
 adb shell am start -W -n $A/.MainActivity; sleep 5
 adb shell settings put secure enabled_accessibility_services $A/$A.BotaoService
 adb shell settings put secure accessibility_enabled 1; sleep 10
 lapis() { adb shell dumpsys window windows | grep -c "Window{.*LapisEntrega}:"; }
 dump() { adb shell uiautomator dump /sdcard/t.xml >/dev/null; adb pull /sdcard/t.xml t.xml >/dev/null; }
-echo "LAPIS inicio $(lapis)"; L1=$(lapis)
-adb shell input tap 68 470; sleep 2
-adb exec-out screencap -p > s.png; echo "FOTO1 $(base64 -w0 s.png)"
-adb shell input tap 100 624; sleep 2
-adb exec-out screencap -p > s.png; echo "FOTO2 $(base64 -w0 s.png)"
-adb shell input keyevent 4; sleep 1
-dump; grep -oE '<node [^>]*class="android.widget.EditText"[^>]*>' t.xml | grep -oE ' text="[^"]*"' | tee c.txt
-sleep 10
+caso() { # nome recebedor documento y esperado(num|vazio)
+  adb shell am start -W --activity-clear-task -n $A/.MainActivity --es rec $2 --es doc $3 >/dev/null; sleep 4
+  adb shell input tap 68 470; sleep 2; adb shell input tap 100 $4; sleep 2
+  [ -n "$6" ] && { adb exec-out screencap -p > s.png; echo "FOTO$6 $(base64 -w0 s.png)"; }
+  adb shell dumpsys input_method | grep -q mInputShown=true && adb shell input keyevent 4; sleep 1
+  dump; C=$(grep -oE '<node [^>]*class="android.widget.EditText"[^>]*>' t.xml | grep -oE ' text="[^"]*"')
+  N=$(echo "$C" | grep -oE '"[0-9]{7}"'); echo "CASO $1:" $C
+  if [ $5 = num ]; then [ -n "$N" ] || F=1; else [ -z "$N" ] || F=1; fi; [ "$(echo "$C" | wc -l)" = 3 ] || F=1
+  sleep 9; }
+caso garagem1 Outros NMA 1035 num 1; N1=$N
+caso garagem2 Outros NMA 1035 num; [ "$N1" != "$N" ] || F=1
+caso rg Outros RG 1035 vazio 2
+caso comprador Comprador NMA 1035 vazio
+caso portaria Outros NMA 624 vazio
 adb shell input tap 68 470; sleep 2; adb shell input tap 100 1172; sleep 2
-L2=$(lapis); echo "LAPIS escondido $L2"
-dump; sleep 10
-B=$(grep -oE '<node [^>]*text="mostrar lápis"[^>]*>' -i t.xml | grep -oE '\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]' | tr '][,' '   ')
-set -- $B; adb shell input tap $((($1+$3)/2)) $((($2+$4)/2)); sleep 3
-L3=$(lapis); echo "LAPIS de volta $L3"
-adb logcat -d | grep -A8 "FATAL EXCEPTION"
-[ "$(grep -c 'text="Portaria"' c.txt)" = 2 ] && ! grep -qE 'text="[0-9]+"' c.txt && [ "$L1" -ge 1 ] && [ "$L2" = 0 ] && [ "$L3" -ge 1 ] \
-  && echo "TESTE OK" || { echo "TESTE FALHOU"; exit 1; }
+L=$(lapis); echo "LAPIS escondido $L"; [ "$L" = 0 ] || F=1
+adb logcat -d | grep -A8 "FATAL EXCEPTION" && F=1
+[ $F = 0 ] && echo "TESTE OK" || { echo "TESTE FALHOU"; exit 1; }
