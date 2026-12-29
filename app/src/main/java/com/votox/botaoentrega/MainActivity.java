@@ -55,8 +55,8 @@ public class MainActivity extends Activity {
             bRec.setContentDescription(bRec.getText());
             bRec.setText("");
             for (int i = 0; i < l.getChildCount(); i++)
-                if (l.getChild(i) instanceof TextView && (doc == null ? "NMA" : doc).contentEquals(((TextView) l.getChild(i)).getText()))
-                    l.getChild(i).setSelected(true);
+                if (l.getChildAt(i) instanceof TextView && (doc == null ? "NMA" : doc).contentEquals(((TextView) l.getChildAt(i)).getText()))
+                    l.getChildAt(i).setSelected(true);
         }
         setContentView(s);
         aberta = this;
