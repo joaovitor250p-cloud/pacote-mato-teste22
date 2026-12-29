@@ -17,7 +17,7 @@ public class MainActivity extends Activity {
         LinearLayout l = new LinearLayout(this);
         l.setOrientation(LinearLayout.VERTICAL);
         l.setPadding(48, 48, 48, 48);
-        texto(l, "Versão 1.5", 14);
+        texto(l, "Versão 1.6", 14);
         lapis = new Button(this);
         lapis.setOnClickListener(v -> {
             if (BotaoService.atual == null) {
@@ -49,6 +49,15 @@ public class MainActivity extends Activity {
                 InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
         ScrollView s = new ScrollView(this);
         s.addView(l);
+        // Só para o teste automático: tela sem dica no campo, com o tipo marcado e o recebedor só na descrição.
+        if (getIntent().getBooleanExtra("cru", false)) {
+            num.setHint("");
+            bRec.setContentDescription(bRec.getText());
+            bRec.setText("");
+            for (int i = 0; i < l.getChildCount(); i++)
+                if (l.getChild(i) instanceof TextView && (doc == null ? "NMA" : doc).contentEquals(((TextView) l.getChild(i)).getText()))
+                    l.getChild(i).setSelected(true);
+        }
         setContentView(s);
         aberta = this;
     }

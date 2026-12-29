@@ -149,6 +149,7 @@ public class BotaoService extends AccessibilityService {
     private void preencher(String local) {
         List<AccessibilityNodeInfo> campos = new ArrayList<>();
         List<String> rotulos = new ArrayList<>();
+        marcados.setLength(0);
         // Tocar no botão pode tirar o "ativo" da tela de trás, então não dependemos disso:
         // usa a janela de app com foco e, se não houver, a que está mais na frente.
         AccessibilityWindowInfo tela = null;
@@ -179,12 +180,19 @@ public class BotaoService extends AccessibilityService {
 
         // Só no NMA (pela dica do próprio campo), só com "Outros" e só em lugar sem recebedor.
         boolean vazio = documento != null && (documento.isShowingHintText() || txt(documento.getText()).isEmpty());
-        String dica = documento == null ? "" : txt(documento.getHintText());
+        String dica = documento == null ? "" : txt(documento.getHintText()) + " " + txt(documento.getContentDescription())
+                + (documento.isShowingHintText() ? " " + txt(documento.getText()) : "");
+        // Se o campo não trouxer a dica, vale o tipo de documento que está marcado na tela.
+        if (!contem(dica, new String[]{"nma", "rg", "cpf"})) dica = marcados.toString();
         boolean nma = contem(dica, new String[]{"nma"}) && !contem(dica, new String[]{"rg", "cpf"});
         boolean outros = false;
-        for (String t : rotulos) if (contem(t, new String[]{"tipo de recebedor"}) && contem(t, new String[]{"outro"})) outros = true;
+        for (String t : rotulos) if (contem(t, new String[]{"recebedor"}) && contem(t, new String[]{"outro", "outra"})) outros = true;
         boolean lugar = SEM_RECEBEDOR.contains(local);
-        boolean numerou = vazio && nma && outros && lugar && escrever(documento, numeroNovo());
+        // Número que o próprio app já tinha posto: mantém se ainda vale, apaga se o caso mudou.
+        boolean doApp = !vazio && documento != null && getSharedPreferences("numeros", MODE_PRIVATE).contains(txt(documento.getText()));
+        boolean pode = nma && outros && lugar;
+        if (doApp && !pode) { escrever(documento, ""); vazio = true; }
+        boolean numerou = pode && (doApp || (vazio && escrever(documento, numeroNovo())));
         String[] valores = {local, numerou ? local + ", sem recebedor no local. NMA sem documento." : local};
 
         String[] nomes = {"nome", "observação"};
@@ -199,7 +207,8 @@ public class BotaoService extends AccessibilityService {
             documento.performAction(AccessibilityNodeInfo.ACTION_FOCUS);
             documento.performAction(AccessibilityNodeInfo.ACTION_CLICK);
         }
-        if (vazio && !numerou) msg += nma && lugar && !outros ? ". Para o NMA sair sozinho, marque Outros." : ". Agora digite o documento.";
+        if (vazio && !numerou) msg += !lugar || (!nma && contem(dica, new String[]{"rg", "cpf"})) ? ". Agora digite o documento."
+                : ". Número não saiu: " + (nma ? "" : "não vi o NMA marcado. ") + (outros ? "" : "não vi Outros no recebedor.");
         avisar(msg);
     }
 
@@ -218,7 +227,14 @@ public class BotaoService extends AccessibilityService {
         aviso.setText(msg);
         aviso.setVisibility(View.VISIBLE);
         aviso.removeCallbacks(esconder);
-        aviso.postDelayed(esconder, 6000);
+        aviso.postDelayed(esconder, 15000);
+    }
+
+    private final StringBuilder marcados = new StringBuilder();
+
+    private static void textos(AccessibilityNodeInfo n, StringBuilder s) {
+        s.append(" ").append(txt(n.getText())).append(" ").append(txt(n.getContentDescription()));
+        for (int i = 0; i < n.getChildCount(); i++) if (n.getChild(i) != null) textos(n.getChild(i), s);
     }
 
     private void coletar(AccessibilityNodeInfo n, List<AccessibilityNodeInfo> campos,
@@ -232,7 +248,9 @@ public class BotaoService extends AccessibilityService {
             return;
         }
         // Junta todos os textos desde o campo anterior: entre o título e o campo pode haver "*" ou "0/100".
+        if (n.isSelected() || n.isChecked()) textos(n, marcados);
         if (n.getText() != null && n.getText().length() > 1) ultimo[0] += " " + n.getText();
+        else if (n.getContentDescription() != null) ultimo[0] += " " + n.getContentDescription();
         for (int i = 0; i < n.getChildCount(); i++) {
             AccessibilityNodeInfo f = n.getChild(i);
             if (f != null) coletar(f, campos, rotulos, ultimo);
